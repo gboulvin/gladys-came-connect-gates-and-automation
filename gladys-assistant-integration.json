@@ -3,177 +3,452 @@
   "type": "device",
   "name": "CAME Connect",
   "description": {
-    "en": "CAME gates, barriers and motorized shutters",
-    "fr": "Intégration CAME Connect (gates and automation) pour Gladys Assistant.",
-    "de": "CAME Connect (gates and automation)-Integration für Gladys Assistant.",
-    "es": "Integración de CAME Connect (gates and automation) para Gladys Assistant."
+    "en": "CAME gates, barriers and motorized shutters from the CAME Connect cloud",
+    "fr": "Portails, barrières et volets motorisés CAME via le cloud CAME Connect",
+    "de": "CAME-Tore, Schranken und Rollläden über die CAME-Connect-Cloud steuern",
+    "es": "Puertas, barreras y persianas motorizadas CAME con la nube CAME Connect"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-came-connect-gates-and-automation:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-came-connect-gates-and-automation/main/cover.png",
-  "categories": ["lighting", "security"],
-  "transports": ["local", "cloud"],
+  "categories": ["security"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "CAME Connect account",
+        "fr": "Compte CAME Connect",
+        "de": "CAME-Connect-Konto",
+        "es": "Cuenta CAME Connect"
       },
-      "links": [
-        {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
-        }
-      ]
+      "description": {
+        "en": "Sign in with your CAME Connect login. The client id and secret are the public values of the CAME Connect web app (see the documentation).",
+        "fr": "Connectez-vous avec votre compte CAME Connect. L'identifiant et le secret client sont les valeurs publiques de l'application web CAME Connect (voir la documentation).",
+        "de": "Melden Sie sich mit Ihrem CAME-Connect-Konto an. Client-ID und Secret sind die öffentlichen Werte der CAME-Connect-Web-App (siehe Dokumentation).",
+        "es": "Inicie sesión con su cuenta CAME Connect. El id y el secreto de cliente son los valores públicos de la aplicación web CAME Connect (vea la documentación)."
+      }
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "Username",
+        "fr": "Identifiant",
+        "de": "Benutzername",
+        "es": "Usuario"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.fr",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.es"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "key": "client_id",
+      "type": "string",
+      "label": {
+        "en": "Client id",
+        "fr": "Identifiant client",
+        "de": "Client-ID",
+        "es": "Id de cliente"
+      },
+      "description": {
+        "en": "`clientId` value found in the CAME Connect web app.",
+        "fr": "Valeur `clientId` trouvée dans l'application web CAME Connect.",
+        "de": "`clientId`-Wert aus der CAME-Connect-Web-App.",
+        "es": "Valor `clientId` de la aplicación web CAME Connect."
+      },
+      "required": true
+    },
+    {
+      "key": "client_secret",
+      "type": "secret",
+      "label": {
+        "en": "Client secret",
+        "fr": "Secret client",
+        "de": "Client-Secret",
+        "es": "Secreto de cliente"
+      },
+      "description": {
+        "en": "`clientSecret` value found in the CAME Connect web app.",
+        "fr": "Valeur `clientSecret` trouvée dans l'application web CAME Connect.",
+        "de": "`clientSecret`-Wert aus der CAME-Connect-Web-App.",
+        "es": "Valor `clientSecret` de la aplicación web CAME Connect."
+      },
+      "required": true
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often gate status is read, in seconds (one minute minimum).",
+        "fr": "Fréquence de lecture de l'état des portails, en secondes (une minute minimum).",
+        "de": "Wie oft der Torstatus gelesen wird, in Sekunden (mindestens eine Minute).",
+        "es": "Frecuencia de lectura del estado de las puertas, en segundos (mínimo un minuto)."
       },
       "required": false,
-      "default": 300,
+      "default": 60,
       "min": 60,
       "max": 3600
+    },
+    {
+      "key": "open_command",
+      "type": "number",
+      "label": {
+        "en": "Open command id",
+        "fr": "Id de la commande d'ouverture",
+        "de": "Befehls-ID Öffnen",
+        "es": "Id del comando abrir"
+      },
+      "description": {
+        "en": "Advanced: CAME command id sent to open.",
+        "fr": "Avancé : id de commande CAME envoyé pour ouvrir.",
+        "de": "Erweitert: CAME-Befehls-ID zum Öffnen.",
+        "es": "Avanzado: id de comando CAME para abrir."
+      },
+      "required": false,
+      "default": 2,
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "close_command",
+      "type": "number",
+      "label": {
+        "en": "Close command id",
+        "fr": "Id de la commande de fermeture",
+        "de": "Befehls-ID Schließen",
+        "es": "Id del comando cerrar"
+      },
+      "description": {
+        "en": "Advanced: CAME command id sent to close.",
+        "fr": "Avancé : id de commande CAME envoyé pour fermer.",
+        "de": "Erweitert: CAME-Befehls-ID zum Schließen.",
+        "es": "Avanzado: id de comando CAME para cerrar."
+      },
+      "required": false,
+      "default": 5,
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "stop_command",
+      "type": "number",
+      "label": {
+        "en": "Stop command id",
+        "fr": "Id de la commande d'arrêt",
+        "de": "Befehls-ID Stopp",
+        "es": "Id del comando detener"
+      },
+      "description": {
+        "en": "Advanced: CAME command id sent to stop.",
+        "fr": "Avancé : id de commande CAME envoyé pour arrêter.",
+        "de": "Erweitert: CAME-Befehls-ID zum Stoppen.",
+        "es": "Avanzado: id de comando CAME para detener."
+      },
+      "required": false,
+      "default": 129,
+      "min": 0,
+      "max": 65535
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "gate_state_changed",
+      "label": {
+        "en": "Gate state changed",
+        "fr": "État du portail modifié",
+        "de": "Torstatus geändert",
+        "es": "Estado de la puerta cambiado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A gate or barrier opened, closed, started moving or stopped.",
+        "fr": "Un portail ou une barrière s'est ouvert, fermé, mis en mouvement ou arrêté.",
+        "de": "Ein Tor oder eine Schranke wurde geöffnet, geschlossen, bewegt oder gestoppt.",
+        "es": "Una puerta o barrera se abrió, cerró, empezó a moverse o se detuvo."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Gate",
+            "fr": "Portail",
+            "de": "Tor",
+            "es": "Puerta"
+          }
         },
         {
-          "key": "target",
+          "key": "state",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "New state",
+            "fr": "Nouvel état",
+            "de": "Neuer Status",
+            "es": "Nuevo estado"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvert",
+                "de": "Offen",
+                "es": "Abierto"
+              }
+            },
+            {
+              "value": "closed",
+              "label": {
+                "en": "Closed",
+                "fr": "Fermé",
+                "de": "Geschlossen",
+                "es": "Cerrado"
+              }
+            },
+            {
+              "value": "opening",
+              "label": {
+                "en": "Opening",
+                "fr": "Ouverture",
+                "de": "Öffnet",
+                "es": "Abriendo"
+              }
+            },
+            {
+              "value": "closing",
+              "label": {
+                "en": "Closing",
+                "fr": "Fermeture",
+                "de": "Schließt",
+                "es": "Cerrando"
+              }
+            },
+            {
+              "value": "stopped",
+              "label": {
+                "en": "Stopped",
+                "fr": "Arrêté",
+                "de": "Gestoppt",
+                "es": "Detenido"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "state",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "New state",
+            "fr": "Nouvel état",
+            "de": "Neuer Status",
+            "es": "Nuevo estado"
+          }
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": {
+            "en": "Position (%)",
+            "fr": "Position (%)",
+            "de": "Position (%)",
+            "es": "Posición (%)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "send_command",
+      "label": {
+        "en": "Open, close or stop a gate",
+        "fr": "Ouvrir, fermer ou arrêter un portail",
+        "de": "Tor öffnen, schließen oder stoppen",
+        "es": "Abrir, cerrar o detener una puerta"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Send a command to a CAME gate, barrier or shutter.",
+        "fr": "Envoie une commande à un portail, une barrière ou un volet CAME.",
+        "de": "Sendet einen Befehl an ein CAME-Tor, eine Schranke oder einen Rollladen.",
+        "es": "Envía un comando a una puerta, barrera o persiana CAME."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Gate",
+            "fr": "Portail",
+            "de": "Tor",
+            "es": "Puerta"
+          },
+          "required": true
+        },
+        {
+          "key": "command",
+          "type": "select",
+          "label": {
+            "en": "Command",
+            "fr": "Commande",
+            "de": "Befehl",
+            "es": "Comando"
+          },
+          "required": true,
+          "default": "open",
+          "options": [
+            {
+              "value": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvrir",
+                "de": "Öffnen",
+                "es": "Abrir"
+              }
+            },
+            {
+              "value": "close",
+              "label": {
+                "en": "Close",
+                "fr": "Fermer",
+                "de": "Schließen",
+                "es": "Cerrar"
+              }
+            },
+            {
+              "value": "stop",
+              "label": {
+                "en": "Stop",
+                "fr": "Arrêter",
+                "de": "Stopp",
+                "es": "Detener"
+              }
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "key": "sent",
+          "type": "boolean",
+          "label": {
+            "en": "Command sent",
+            "fr": "Commande envoyée",
+            "de": "Befehl gesendet",
+            "es": "Comando enviado"
+          }
+        }
+      ]
+    },
+    {
+      "key": "read_gate",
+      "label": {
+        "en": "Read a gate state",
+        "fr": "Lire l'état d'un portail",
+        "de": "Torstatus lesen",
+        "es": "Leer el estado de una puerta"
+      },
+      "description": {
+        "en": "Read the current state and position of a gate now.",
+        "fr": "Lit maintenant l'état et la position d'un portail.",
+        "de": "Liest jetzt Status und Position eines Tors.",
+        "es": "Lee ahora el estado y la posición de una puerta."
+      },
+      "timeout_seconds": 30,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Gate",
+            "fr": "Portail",
+            "de": "Tor",
+            "es": "Puerta"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "state",
+          "type": "string",
+          "label": {
+            "en": "State",
+            "fr": "État",
+            "de": "Status",
+            "es": "Estado"
+          }
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": {
+            "en": "Position (%)",
+            "fr": "Position (%)",
+            "de": "Position (%)",
+            "es": "Posición (%)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "gates_status",
+      "label": {
+        "en": "Gates",
+        "fr": "Portails",
+        "de": "Tore",
+        "es": "Puertas"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "State of your CAME gates with open and close buttons.",
+        "fr": "État de vos portails CAME avec boutons ouvrir et fermer.",
+        "de": "Status Ihrer CAME-Tore mit Schaltflächen zum Öffnen und Schließen.",
+        "es": "Estado de sus puertas CAME con botones abrir y cerrar."
+      },
+      "icon": "lock",
+      "action_timeout_seconds": 30
     }
   ]
 }

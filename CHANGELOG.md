@@ -12,6 +12,16 @@ the notes of the version's GitHub Release.
 
 ### Added
 
-- First version of the CAME Connect integration, created from the Gladys JavaScript template.
+- First version of the CAME Connect integration, created from the Gladys JavaScript template: CAME gates, barriers and shutters through the CAME Connect cloud (sign-in, discovery, open/close/stop, state and position).
+- Scene trigger `gate_state_changed`, scene actions `send_command` and `read_gate`, dashboard widget `gates_status`.
+- Documentation and manifest texts in English, French, German and Spanish; cover image.
+
+### Changed
+
+- Gladys integration SDK checked: `0.16.1` is the latest release.
+
+### Removed
+
+- The template's demo devices (weather, plug, light, switch, motion sensor, camera) and their manifest entries, tests and documentation.
 
 [Unreleased]: https://github.com/gboulvin/gladys-came-connect-gates-and-automation/commits/main

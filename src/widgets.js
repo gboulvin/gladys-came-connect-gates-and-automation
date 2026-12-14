@@ -1,167 +1,138 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
-//
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
-//
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// Dashboard widget `gates_status`: the state of every gate, with open / close
+// buttons. Content is declarative (see the SDK README); buttons declare their
+// `params` here and the handler never trusts anything else.
 // -----------------------------------------------------------------------------
 
-import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+import { createLogger, WIDGET_COLORS } from '@gladysassistant/integration-sdk';
+import { PHASES } from './came.js';
 
 const logger = createLogger({ name: 'widgets' });
 
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
+export const GATES_STATUS_WIDGET = 'gates_status';
 
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
+// The widget content has a size budget: show the first gates only.
+const MAX_GATES = 4;
 
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+const STATES = {
+  [PHASES.OPEN]: {
+    label: { en: 'Open', fr: 'Ouvert', de: 'Offen', es: 'Abierto' },
+    color: WIDGET_COLORS.WARNING,
+  },
+  [PHASES.CLOSED]: {
+    label: { en: 'Closed', fr: 'Fermé', de: 'Geschlossen', es: 'Cerrado' },
+    color: WIDGET_COLORS.SUCCESS,
+  },
+  [PHASES.OPENING]: {
+    label: { en: 'Opening', fr: 'Ouverture', de: 'Öffnet', es: 'Abriendo' },
+    color: WIDGET_COLORS.INFO,
+  },
+  [PHASES.CLOSING]: {
+    label: { en: 'Closing', fr: 'Fermeture', de: 'Schließt', es: 'Cerrando' },
+    color: WIDGET_COLORS.INFO,
+  },
+  [PHASES.STOPPED]: {
+    label: { en: 'Stopped', fr: 'Arrêté', de: 'Gestoppt', es: 'Detenido' },
+    color: WIDGET_COLORS.NEUTRAL,
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+const UNKNOWN = {
+  label: { en: 'Unknown', fr: 'Inconnu', de: 'Unbekannt', es: 'Desconocido' },
+  color: WIDGET_COLORS.NEUTRAL,
+};
+const OFFLINE = {
+  label: { en: 'Unreachable', fr: 'Injoignable', de: 'Nicht erreichbar', es: 'Inaccesible' },
+  color: WIDGET_COLORS.DANGER,
+};
+
+const BUTTONS = {
+  open: { en: 'Open', fr: 'Ouvrir', de: 'Öffnen', es: 'Abrir' },
+  close: { en: 'Close', fr: 'Fermer', de: 'Schließen', es: 'Cerrar' },
+};
+
+function describe(gate) {
+  const state = gate.error ? OFFLINE : (STATES[gate.phase] ?? UNKNOWN);
+  const position = Number.isFinite(gate.position) ? ` (${gate.position} %)` : '';
+  return {
+    color: state.color,
+    value: gate.error ? state.label : withPosition(state.label, position),
+  };
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
-    return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
-    };
-  }
-  return { value, color };
+function withPosition(label, position) {
+  return Object.fromEntries(Object.entries(label).map(([lang, text]) => [lang, text + position]));
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
+  [GATES_STATUS_WIDGET]: {
+    async get(service) {
+      logger.debug(`onWidgetGet <- ${GATES_STATUS_WIDGET}`);
+      const gates = [...service.gates.values()].slice(0, MAX_GATES);
+      if (gates.length === 0) {
+        return {
+          ttl_seconds: 60,
+          components: [
+            {
+              type: 'text',
+              text: {
+                en: 'No gate yet: scan for devices in the integration.',
+                fr: "Aucun portail : lancez la recherche d'appareils de l'intégration.",
+                de: 'Noch kein Tor: Geräte in der Integration suchen.',
+                es: 'Aún no hay puertas: busque dispositivos en la integración.',
+              },
+            },
+          ],
+        };
+      }
       return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
+        ttl_seconds: 60,
         components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
           {
             type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
+            items: gates.map((gate) => ({
+              label: gate.name,
+              icon: 'lock',
+              ...describe(gate),
+            })),
           },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
+          ...gates.flatMap((gate) =>
+            ['open', 'close'].map((command) => ({
+              type: 'button',
+              label: Object.fromEntries(
+                Object.entries(BUTTONS[command]).map(([lang, text]) => [
+                  lang,
+                  `${text} ${gate.name}`,
+                ]),
+              ),
+              icon: command === 'open' ? 'unlock' : 'lock',
+              style: 'secondary',
+              // Action keys must be unique in a content: the gate id is part of it.
+              action: { key: `${command}_${gate.id}`, params: { gate: gate.id } },
+            })),
+          ),
         ],
       };
     },
 
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+    async action(service, { actionKey, params }) {
+      logger.info(`onWidgetAction <- ${GATES_STATUS_WIDGET}.${actionKey}`);
+      const [, command, gateId] = /^(open|close)_(.+)$/.exec(actionKey) ?? [];
+      if (!command || String(params?.gate) !== gateId || !service.get(gateId)) {
+        throw new Error(`Unknown widget action: ${actionKey}`);
       }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+      await service.command(gateId, command);
+      return {
+        en: 'Command sent.',
+        fr: 'Commande envoyée.',
+        de: 'Befehl gesendet.',
+        es: 'Comando enviado.',
+      };
     },
   },
 };
 
-/**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
- */
+/** Ask the core to re-pull the widgets now instead of waiting for the TTL. */
 export function refreshWidgets(gladys) {
   for (const key of Object.keys(WIDGETS)) {
     gladys.requestWidgetRefresh(key);

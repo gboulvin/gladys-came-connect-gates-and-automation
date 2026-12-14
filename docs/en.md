@@ -1,6 +1,6 @@
 # CAME Connect
 
-CAME gates, barriers and motorized shutters
+CAME gates, barriers and motorized shutters, controlled through the CAME Connect cloud.
 
 ## Installation
 
@@ -10,11 +10,25 @@ CAME gates, barriers and motorized shutters
 
 ## Configuration
 
-Open the **Configuration** tab of the integration and fill in the requested fields. Each field is explained on the screen. Save: the integration connects and shows its status.
+Open the **Configuration** tab and fill in:
+
+- **Username** and **Password**: your CAME Connect account.
+- **Client id** and **Client secret**: the public `clientId` and `clientSecret` values of the CAME Connect web app (they are in the JavaScript of the login page of cameconnect.net; CAME does not publish them). They are needed for the sign-in.
+- **Refresh interval**: how often the gate status is read (one minute minimum).
+- **Command ids** (advanced): the CAME commands sent to open, close and stop. Defaults: 2, 5 and 129. Community clients disagree on the open/close pair: if your gate does the opposite, swap them.
+
+Save, then press **Test the connection**. The integration uses the cloud only: it needs Internet and CAME's servers. It is unofficial and relies on the undocumented API of the CAME Connect web app, which CAME can change at any time. It works in every country.
 
 ## Usage
 
-The devices found by the integration show up in Gladys. You can add them to your dashboards and use them in your scenes.
+Open the **Discovery** tab and add your gates. Each gate has a **Gate** feature (open, close, stop) and a read-only **Position** (0 to 100 %). The state is read every poll interval. CAME only reports real-time changes while the gate is moving.
+
+## Scenes and dashboards
+
+- **Trigger "Gate state changed"**: fired when a gate becomes open, closed, opening, closing or stopped. Filter on the gate and the new state. Variables: `state`, `position`.
+- **Action "Open, close or stop a gate"**: sends a command. Output: `sent`.
+- **Action "Read a gate state"**: reads the gate now. Outputs: `state`, `position`.
+- **Widget "Gates"**: the state of each gate (up to four) with open and close buttons.
 
 ## Help
 
