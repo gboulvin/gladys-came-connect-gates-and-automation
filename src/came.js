@@ -14,6 +14,9 @@ export const API_BASE = 'https://app.cameconnect.net/api';
 const REDIRECT_URI = 'https://www.cameconnect.net/role';
 // Renew a token a little before it really expires.
 const EXPIRY_MARGIN_MS = 60_000;
+// `fetch` alone waits up to 5 minutes for a silent server: every request gives
+// up after this deadline.
+export const REQUEST_TIMEOUT_MS = 15_000;
 
 // Phase codes reported by the gate controller.
 export const PHASES = {
@@ -68,7 +71,7 @@ export class CameClient {
    */
   constructor(getConfig, { fetchImpl = globalThis.fetch, now = Date.now } = {}) {
     this.getConfig = getConfig;
-    this.fetch = fetchImpl;
+    this.fetchImpl = fetchImpl;
     this.now = now;
     this.token = null;
     this.tokenExpiresAt = 0;
@@ -80,11 +83,18 @@ export class CameClient {
     this.tokenExpiresAt = 0;
   }
 
+  /** `fetch` with a deadline. */
+  fetch(url, init) {
+    return this.fetchImpl(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  }
+
   async json(response, what) {
     let body = null;
     try {
       body = await response.json();
-    } catch {
+    } catch (err) {
+      // A body cut by the deadline is not an empty answer.
+      if (err?.name === 'TimeoutError') throw err;
       // Empty or non-JSON body: handled below through the status.
     }
     if (!response.ok) {
