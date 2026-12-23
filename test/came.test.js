@@ -70,3 +70,21 @@ test('errors carry the status and never the credentials', async () => {
     return true;
   });
 });
+
+test('every request carries a deadline, so a silent cloud cannot block the integration', async () => {
+  const { fetchImpl, calls } = createFakeCame();
+  const client = new CameClient(() => CONFIG, { fetchImpl });
+  await client.listDevices();
+  assert.ok(calls.length >= 3);
+  for (const call of calls) assert.ok(call.init.signal instanceof AbortSignal, call.pathname);
+});
+
+test('a body cut by the deadline is reported, not read as an empty answer', async () => {
+  const timeout = Object.assign(new Error('The operation was aborted due to timeout'), {
+    name: 'TimeoutError',
+  });
+  const client = new CameClient(() => CONFIG, {
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => Promise.reject(timeout) }),
+  });
+  await assert.rejects(client.listDevices(), { name: 'TimeoutError' });
+});
